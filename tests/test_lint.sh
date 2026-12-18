@@ -48,8 +48,23 @@ for DOCKERFILE in Dockerfile Dockerfile.debian Dockerfile.alpine Dockerfile.arch
 done
 echo "PASSED (4 engines verified)"
 
-# Check 4: Docker Compose Config Validation
-echo -n "[LINT 4] Docker Compose syntax and schema validation... "
+# Check 4: HyperFrames compositions must render deterministically.
+# The HyperFrames lint flags Date.now and Math.random; network calls are checked here.
+echo -n "[LINT 4] Video compositions: no network calls, HyperFrames lint clean... "
+if grep -rnE 'fetch\(|XMLHttpRequest|new WebSocket' --include='*.html' --include='*.js' --exclude-dir=node_modules video/; then
+    echo "FAILED: network call in a video composition"
+    exit 1
+fi
+if command -v npx &> /dev/null; then
+    (cd video/ghost-machines-explainer && npx --yes "$(grep -oE 'hyperframes@[0-9.]+' package.json | head -1)" lint > /tmp/hyperframes-lint.txt 2>&1) \
+        || { cat /tmp/hyperframes-lint.txt; echo "FAILED: hyperframes lint reported errors"; exit 1; }
+    echo "PASSED"
+else
+    echo "PASSED (network grep only; npx not installed)"
+fi
+
+# Check 5: Docker Compose Config Validation
+echo -n "[LINT 5] Docker Compose syntax and schema validation... "
 docker compose config --quiet
 echo "PASSED"
 
